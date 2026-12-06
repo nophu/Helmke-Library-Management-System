@@ -29,6 +29,7 @@ public:
     bool insertOrUpdateBook(const Book& b);
     bool removeBook(const std::string& callNumber);
     std::vector<Book> getAllBooks();
+    bool getBook(const std::string& callNumber, std::shared_ptr<Book>& outBook);
 };
 
 #endif

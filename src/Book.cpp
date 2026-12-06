@@ -3,10 +3,10 @@
 // Constructor
 Book::Book(std::string title, std::string author, std::string isbn, GenreType genre, std::string callNumber, bool isAvailable)
     : 
-    LibraryItem(title, callNumber), 
+    LibraryItem(title, callNumber, isAvailable), 
     author(author), 
     isbn(isbn), 
-    genre(genre) 
+    genre(genre)
 {}
 
 // Setters

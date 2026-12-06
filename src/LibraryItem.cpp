@@ -2,11 +2,11 @@
 #include <iostream>
 
 // Constructor
-LibraryItem::LibraryItem(std::string title, std::string callNumber)
+LibraryItem::LibraryItem(std::string title, std::string callNumber, bool isAvailable)
     : 
     title(title),
     callNumber(callNumber),
-    isAvailable(true) // Book will always be available when we first create it
+    isAvailable(isAvailable) // Book will always be available when we first create it
 {}
 
 // Setters

@@ -419,3 +419,40 @@ std::vector<Book> Database::getAllBooks() {
     sqlite3_finalize(stmt);
     return result;
 }
+
+bool Database::getBook(const std::string& callNumber, std::shared_ptr<Book>& outBook) {
+    const char* sql = "SELECT call_number, title, author, isbn, genre, status "
+        "FROM items WHERE item_type = 'book' and call_number = ? ";
+
+    // prepare SQL statement
+    sqlite3_stmt *stmt = nullptr;
+    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr);
+
+    // throw error if SQL statement could not be prepared
+    if (rc != SQLITE_OK) {
+        std::cerr << "Failed to prepare statement: " << sqlite3_errmsg(db) << "\n";
+        return false;
+    }
+
+    sqlite3_bind_text(stmt, 1, callNumber.c_str(), -1, SQLITE_TRANSIENT);
+
+    int result = sqlite3_step(stmt);
+    if (result == SQLITE_ROW) {
+        std::string call_number = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
+        std::string title = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 1));
+        std::string author = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 2));
+        std::string isbn = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 3));
+        std::string genreStr = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 4));
+        bool status = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 5));
+
+        GenreType genre = genreFromString(genreStr);
+
+        outBook = std::make_shared<Book>(title, author, isbn, genre, callNumber, status);
+
+        sqlite3_finalize(stmt);
+        return true;
+    }
+
+    sqlite3_finalize(stmt);
+    return false;
+}

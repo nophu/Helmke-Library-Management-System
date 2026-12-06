@@ -18,7 +18,7 @@ public:
 
 private:
     enum class View { Books, Patrons };
-    enum class Popup { None, AddBook, RemoveBook, NewPatron, About };
+    enum class Popup { None, AddBook, RemoveBook, FindBook, NewPatron, About };
 
     void renderMenuBar();
     void renderLeftPane(float width);
@@ -30,6 +30,7 @@ private:
     void renderPopups();
     void renderAddBookPopup();
     void renderRemoveBookPopup();
+    void renderFindBookPopup();
     void renderNewPatronPopup();
     void renderAboutPopup();
 
@@ -37,6 +38,7 @@ private:
     void refreshPatrons();
     void openAddBook();
     void openRemoveBook();
+    void openFindBook();
     void openNewPatron();
 
     std::function<void()> m_onExit;
@@ -53,6 +55,8 @@ private:
     char m_bookIsbn[32] = {};
     char m_bookCallNumber[64] = {};
     int m_bookGenre = 0;
+
+    char m_findCallNumber[64] = {};
 
     std::string m_removeCallNumber;
     std::string m_removeTitle;

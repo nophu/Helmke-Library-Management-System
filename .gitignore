@@ -1,12 +1,16 @@
-   # Build directories
-   cmake-build-debug/
+# Build directories
+cmake-build-debug/
+/build/
 
-   # IDE-specific files
-   .idea/
+# IDE-specific files
+.idea/
 
-   # External libraries
-   external/glfw/
-   external/imgui/
+# External libraries
+external/glfw/
+external/imgui/
 
-   # CMake-related files
-   CMakeLists.txt
+# imgui config
+imgui.ini
+
+# CMake-related files
+CMakeLists.txt

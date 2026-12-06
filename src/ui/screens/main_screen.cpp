@@ -98,6 +98,12 @@ void MainScreen::openRemoveBook() {
     m_pendingPopup = Popup::RemoveBook;
 }
 
+void MainScreen::openFindBook() {
+    m_findCallNumber[0] = '\0';
+    m_formError.clear();
+    m_pendingPopup = Popup::FindBook;
+}
+
 void MainScreen::openNewPatron() {
     m_patronName[0] = '\0';
     m_patronEmail[0] = '\0';
@@ -165,6 +171,10 @@ void MainScreen::renderMenuBar() {
             openAddBook();
         }
 
+        if (ImGui::MenuItem("Find")) {
+            openFindBook();
+        }
+
         const bool canRemove = m_view == View::Books && m_selectedBook >= 0;
         if (ImGui::MenuItem("Remove", nullptr, false, canRemove)) {
             openRemoveBook();
@@ -198,6 +208,7 @@ void MainScreen::renderPopups() {
     switch (m_pendingPopup) {
         case Popup::AddBook:    ImGui::OpenPopup("Add Book"); break;
         case Popup::RemoveBook: ImGui::OpenPopup("Remove Book"); break;
+        case Popup::FindBook:   ImGui::OpenPopup("Find Book"); break;
         case Popup::NewPatron:  ImGui::OpenPopup("New Patron"); break;
         case Popup::About:      ImGui::OpenPopup("About"); break;
         case Popup::None:       break;
@@ -206,6 +217,7 @@ void MainScreen::renderPopups() {
 
     renderAddBookPopup();
     renderRemoveBookPopup();
+    renderFindBookPopup();
     renderNewPatronPopup();
     renderAboutPopup();
 }
@@ -278,6 +290,39 @@ void MainScreen::renderRemoveBookPopup() {
             ImGui::CloseCurrentPopup();
         } else {
             m_formError = "The book could not be removed.";
+        }
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel", ImVec2(120, 0))) {
+        ImGui::CloseCurrentPopup();
+    }
+
+    ImGui::EndPopup();
+}
+
+void MainScreen::renderFindBookPopup() {
+    if (!beginCenteredModal("Find Book")) return;
+
+    ImGui::PushItemWidth(280.0f);
+    if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+    const bool submitted = ImGui::InputText("Call number", m_findCallNumber, sizeof(m_findCallNumber),
+                                            ImGuiInputTextFlags_EnterReturnsTrue);
+    ImGui::PopItemWidth();
+
+    formError(m_formError);
+    ImGui::Spacing();
+
+    if (ImGui::Button("Find", ImVec2(120, 0)) || submitted) {
+        const std::string callNumber = trimmed(m_findCallNumber);
+        if (callNumber.empty()) {
+            m_formError = "Call number is required.";
+        } else if (const auto found = m_library.findBook(callNumber)) {
+            m_books = {found};
+            m_selectedBook = 0;
+            m_view = View::Books;
+            ImGui::CloseCurrentPopup();
+        } else {
+            m_formError = "No book found with that call number.";
         }
     }
     ImGui::SameLine();
