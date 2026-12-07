@@ -273,6 +273,9 @@ bool Database::getPatronByID(int patronID, Patron& outPatron) {
 
         // clean up SQL statement
         sqlite3_finalize(stmt);
+
+        // fill in the items this patron still has checked out
+        loadBorrowedItems(outPatron);
         return true;
     }
 
@@ -323,6 +326,11 @@ std::vector<Patron> Database::getAllPatrons() {
         result.push_back(p);
     }
     sqlite3_finalize(stmt);
+
+    // fill in the borrowed items for every patron we loaded
+    for (int i = 0; i < result.size(); i++) {
+        loadBorrowedItems(result[i]);
+    }
     return result;
 }
 
@@ -368,6 +376,9 @@ bool Database::getPatronWithMostFines(Patron& outPatron) {
 
         // clean up prepared statement
         sqlite3_finalize(stmt);
+
+        // fill in the items this patron still has checked out
+        loadBorrowedItems(outPatron);
         return true;
     }
 
@@ -415,6 +426,198 @@ std::vector<Book> Database::getAllBooks() {
 
         // push book to result
         result.push_back(book);
+    }
+    sqlite3_finalize(stmt);
+    return result;
+}
+
+bool Database::getBook(const std::string& callNumber, std::shared_ptr<Book>& outBook) {
+    const char* sql = "SELECT call_number, title, author, isbn, genre, status "
+        "FROM items WHERE item_type = 'book' and call_number = ? ";
+
+    // prepare SQL statement
+    sqlite3_stmt *stmt = nullptr;
+    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr);
+
+    // throw error if SQL statement could not be prepared
+    if (rc != SQLITE_OK) {
+        std::cerr << "Failed to prepare statement: " << sqlite3_errmsg(db) << "\n";
+        return false;
+    }
+
+    sqlite3_bind_text(stmt, 1, callNumber.c_str(), -1, SQLITE_TRANSIENT);
+
+    int result = sqlite3_step(stmt);
+    if (result == SQLITE_ROW) {
+        std::string call_number = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
+        std::string title = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 1));
+        std::string author = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 2));
+        std::string isbn = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 3));
+        std::string genreStr = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 4));
+        std::string statusStr = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 5));
+        bool status = (statusStr == "available"); // status is saved as text, so compare it to "available"
+
+        GenreType genre = genreFromString(genreStr);
+
+        outBook = std::make_shared<Book>(title, author, isbn, genre, callNumber, status);
+
+        sqlite3_finalize(stmt);
+        return true;
+    }
+
+    sqlite3_finalize(stmt);
+    return false;
+}
+
+// fills in a patron's borrowed list using their open (not returned) transactions
+void Database::loadBorrowedItems(Patron& p) {
+    // ask the database which items this patron has not returned yet
+    std::vector<std::string> items = getOpenItemsForPatron(p.getID());
+
+    // add each call number to the patron's borrowed list
+    for (int i = 0; i < items.size(); i++) {
+        p.addBorrowedItem(items[i]);
+    }
+}
+
+// save a new checkout (return_date stays empty until the item comes back)
+bool Database::insertTransaction(const std::string& callNumber, int patronID,
+                                 const std::string& checkoutDate, const std::string& dueDate) {
+    // string = query
+    const char* sql = "INSERT INTO transactions "
+        "(item_call_number, patron_id, checkout_date, due_date) "
+        "VALUES(?, ?, ?, ?)";
+
+    // prepare the statement/query
+    sqlite3_stmt *stmt = nullptr;
+    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr);
+
+    // report error if statement could not be prepared
+    if (rc != SQLITE_OK) {
+        std::cerr << "Failed to prepare statement: " << sqlite3_errmsg(db) << "\n";
+        return false;
+    }
+
+    // fill in each ? with a value
+    sqlite3_bind_text(stmt, 1, callNumber.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int(stmt, 2, patronID);
+    sqlite3_bind_text(stmt, 3, checkoutDate.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 4, dueDate.c_str(), -1, SQLITE_TRANSIENT);
+
+    // run the prepared statement
+    int result = sqlite3_step(stmt);
+
+    // report error if insert failed
+    if (result != SQLITE_DONE) {
+        std::cerr << "Failed to insert transaction: " << sqlite3_errmsg(db) << "\n";
+        sqlite3_finalize(stmt);
+        return false;
+    }
+
+    // clean up prepared statement
+    sqlite3_finalize(stmt);
+    return true;
+}
+
+// mark an item as returned by filling in its return date (only for a checkout that is still open)
+bool Database::markReturned(const std::string& callNumber, const std::string& returnDate) {
+    // only update the row that has no return date yet, so old returned rows are left alone
+    const char* sql = "UPDATE transactions SET return_date = ? "
+        "WHERE item_call_number = ? AND return_date IS NULL";
+
+    // prepare the statement/query
+    sqlite3_stmt *stmt = nullptr;
+    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr);
+
+    // report error if statement could not be prepared
+    if (rc != SQLITE_OK) {
+        std::cerr << "Failed to prepare statement: " << sqlite3_errmsg(db) << "\n";
+        return false;
+    }
+
+    // fill in each ? with a value
+    sqlite3_bind_text(stmt, 1, returnDate.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 2, callNumber.c_str(), -1, SQLITE_TRANSIENT);
+
+    // run the prepared statement
+    int result = sqlite3_step(stmt);
+
+    // report error if the update failed
+    if (result != SQLITE_DONE) {
+        std::cerr << "Failed to mark item returned: " << sqlite3_errmsg(db) << "\n";
+        sqlite3_finalize(stmt);
+        return false;
+    }
+
+    // how many rows changed? 0 means that item was not checked out
+    int changes = sqlite3_changes(db);
+
+    // clean up prepared statement
+    sqlite3_finalize(stmt);
+
+    // true only if a checkout was actually closed
+    return changes > 0;
+}
+
+// get the call numbers of every item a patron has checked out and not returned yet
+std::vector<std::string> Database::getOpenItemsForPatron(int patronID) {
+    std::vector<std::string> result;
+
+    // query, no return date yet = still checked out
+    const char* sql = "SELECT item_call_number FROM transactions "
+        "WHERE patron_id = ? AND return_date IS NULL";
+
+    // prepare SQL statement
+    sqlite3_stmt *stmt = nullptr;
+    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr);
+
+    // report error if SQL statement could not be prepared
+    if (rc != SQLITE_OK) {
+        std::cerr << "Failed to prepare statement: " << sqlite3_errmsg(db) << "\n";
+        return std::vector<std::string>();
+    }
+
+    // bind patron id
+    sqlite3_bind_int(stmt, 1, patronID);
+
+    // while loop so we get ALL open items since we do not know how many there are
+    while (sqlite3_step(stmt) == SQLITE_ROW) {
+        // convert SQLite's raw text into a string
+        std::string callNumber = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
+        result.push_back(callNumber);
+    }
+    sqlite3_finalize(stmt);
+    return result;
+}
+
+// get every item that is past its due date and has not been returned (for the overdue report)
+std::vector<OverdueRecord> Database::getOverdueRecords(const std::string& today) {
+    std::vector<OverdueRecord> result;
+
+    // query, dates are YYYY-MM-DD text so "due_date < today" works as a date check
+    const char* sql = "SELECT item_call_number, patron_id, due_date FROM transactions "
+        "WHERE return_date IS NULL AND due_date < ?";
+
+    // prepare SQL statement
+    sqlite3_stmt *stmt = nullptr;
+    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr);
+
+    // report error if SQL statement could not be prepared
+    if (rc != SQLITE_OK) {
+        std::cerr << "Failed to prepare statement: " << sqlite3_errmsg(db) << "\n";
+        return std::vector<OverdueRecord>();
+    }
+
+    // bind today's date
+    sqlite3_bind_text(stmt, 1, today.c_str(), -1, SQLITE_TRANSIENT);
+
+    // while loop so we get ALL overdue items
+    while (sqlite3_step(stmt) == SQLITE_ROW) {
+        OverdueRecord record;
+        record.callNumber = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
+        record.patronID = sqlite3_column_int(stmt, 1);
+        record.dueDate = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 2));
+        result.push_back(record);
     }
     sqlite3_finalize(stmt);
     return result;

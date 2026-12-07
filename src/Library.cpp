@@ -25,9 +25,17 @@ bool Library::removeItem(const std::string& callNumber) {
     return database.removeBook(callNumber);
 }
         
-/*std::shared_ptr<LibraryItem> Library::findItem(const std::string& callNumber) {
-    
-}*/
+std::shared_ptr<Book> Library::findBook(const std::string& callNumber) {
+    std::shared_ptr<Book> book;
+
+    if (!database.getBook(callNumber, book)) {
+        std::cout << "Book not found." << "\n";
+        return nullptr;
+    }  
+
+    std::cout << "Book found!" << "\n";
+    return book;
+}
         
 std::vector<std::shared_ptr<Book>> Library::getBooks() {
     std::vector<std::shared_ptr<Book>> items;

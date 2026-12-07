@@ -19,7 +19,7 @@ public:
 
 private:
     enum class View { Books, Patrons };
-    enum class Popup { None, AddBook, EditBook, RemoveBook, NewPatron, EditPatron, PayFine, AddFine, MostFines, About };
+    enum class Popup { None, AddBook, EditBook, RemoveBook, FindBook, NewPatron, EditPatron, PayFine, AddFine, MostFines, About };
     enum class SearchField { All, Title, Author, Genre, CallNumber };
 
     void renderMenuBar();
@@ -34,6 +34,7 @@ private:
     void renderPopups();
     void renderBookFormPopup();
     void renderRemoveBookPopup();
+    void renderFindBookPopup();
     void renderPatronFormPopup();
     void renderFinePopup();
     void renderMostFinesPopup();
@@ -51,6 +52,7 @@ private:
     void openAddBook();
     void openEditBook();
     void openRemoveBook();
+    void openFindBook();
     void openNewPatron();
     void openEditPatron();
     void openFine(bool paying);
@@ -76,6 +78,8 @@ private:
     char m_bookCallNumber[64] = {};
     int m_bookGenre = 0;
     int m_bookStatus = 0;
+
+    char m_findCallNumber[64] = {};
 
     std::string m_removeCallNumber;
     std::string m_removeTitle;

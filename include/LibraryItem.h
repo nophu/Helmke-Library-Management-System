@@ -11,6 +11,7 @@ class LibraryItem {
 
     public:
         LibraryItem(std::string title, std::string callNumber);
+        LibraryItem(std::string title, std::string callNumber, bool isAvailable);
         virtual ~LibraryItem() = default;
         
         void setTitle(const std::string& title);
