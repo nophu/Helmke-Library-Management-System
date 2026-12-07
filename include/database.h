@@ -4,6 +4,7 @@
 #include <sqlite3.h>
 #include <string>
 #include <vector> // for resizable arrays
+#include <memory>
 #include "Patron.h"
 #include "Book.h"
 

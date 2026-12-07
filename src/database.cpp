@@ -443,7 +443,8 @@ bool Database::getBook(const std::string& callNumber, std::shared_ptr<Book>& out
         std::string author = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 2));
         std::string isbn = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 3));
         std::string genreStr = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 4));
-        bool status = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 5));
+        std::string statusStr = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 5));
+        bool status = (statusStr == "available"); // status is saved as text, so compare it to "available"
 
         GenreType genre = genreFromString(genreStr);
 
