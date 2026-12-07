@@ -50,3 +50,15 @@ bool Library::addPatron(const Patron& patron) {
 std::vector<Patron> Library::getPatrons() {
     return database.getAllPatrons();
 }
+
+bool Library::updatePatron(const Patron& patron) {
+    return database.insertOrUpdatePatron(patron);
+}
+
+std::optional<Patron> Library::getPatronWithMostFines() {
+    Patron patron(0, "", "", PatronType::Student);
+    if (!database.getPatronWithMostFines(patron)) {
+        return std::nullopt;
+    }
+    return patron;
+}
