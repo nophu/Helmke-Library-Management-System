@@ -10,6 +10,7 @@
 #include "ui/ui_manager.h"
 #include "ui/screens/main_screen.h"
 #include "Library.h"
+#include "ui/theme.h"
 
 int main() {
     if (!glfwInit()) return 1;
@@ -18,6 +19,8 @@ int main() {
     
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 2);
+    glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
+    glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
 
     GLFWwindow *window = glfwCreateWindow(
         1280, 720,
@@ -31,11 +34,15 @@ int main() {
     }
     glfwMakeContextCurrent(window);
     glfwSwapInterval(1); // vsync
+    glfwSetWindowSizeLimits(window, 900, 560, GLFW_DONT_CARE, GLFW_DONT_CARE);
+    theme::useNativeDarkTitleBar(window);
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     const ImGuiIO &io = ImGui::GetIO();
-    ImGui::StyleColorsDark();
+    const float scale = theme::contentScale(window);
+    theme::loadFonts(scale);
+    theme::apply(scale);
     ImGui_ImplGlfw_InitForOpenGL(window, true);
     ImGui_ImplOpenGL3_Init(glsl_version);
 
@@ -47,6 +54,9 @@ int main() {
         return std::make_unique<MainScreen>(library, [window] { glfwSetWindowShouldClose(window, GLFW_TRUE); });
     });
     uiManager.switchTo("main");
+
+    const ImVec4 background = theme::windowBackground();
+    bool shown = false;
 
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
@@ -63,11 +73,16 @@ int main() {
         int w, h;
         glfwGetFramebufferSize(window, &w, &h);
         glViewport(0, 0, w, h);
-        glClearColor(0.1f, 0.1f, 0.12f, 1.0f);
+        glClearColor(background.x, background.y, background.z, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
         glfwSwapBuffers(window);
+
+        if (!shown) {
+            glfwShowWindow(window);
+            shown = true;
+        }
     }
 
     ImGui_ImplOpenGL3_Shutdown();

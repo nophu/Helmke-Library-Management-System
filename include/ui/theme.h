@@ -1,0 +1,35 @@
+#pragma once
+
+#include "imgui.h"
+
+struct GLFWwindow;
+
+namespace theme {
+    float contentScale(GLFWwindow *window);
+    void apply(float scale);
+    void loadFonts(float scale);
+    void useNativeDarkTitleBar(GLFWwindow *window);
+
+    ImFont *bodyFont();
+    ImFont *boldFont();
+    ImFont *titleFont();
+
+    ImVec4 windowBackground();
+    ImVec4 accent();
+    ImVec4 selection();
+    ImVec4 secondaryText();
+    ImVec4 danger();
+    ImVec4 success();
+    ImVec4 warning();
+
+    bool beginMenu(const char *label);
+    bool combo(const char *id, int *current, const char *const items[], int count);
+    bool checkbox(const char *label, bool *value);
+    void formLabel(const char *label);
+    void beginListPanel(const char *id);
+    void endListPanel();
+
+    bool primaryButton(const char *label, const ImVec2 &size = ImVec2(0, 0));
+    bool dangerButton(const char *label, const ImVec2 &size = ImVec2(0, 0));
+    void centeredHint(const char *text);
+}

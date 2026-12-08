@@ -4,6 +4,7 @@
 #include <string>
 
 #include "ui/screens/main_screen.h"
+#include "ui/theme.h"
 
 #include "imgui.h"
 
@@ -61,18 +62,44 @@ namespace {
 
     bool listEntry(const std::string &title, const std::string &subtitle, const bool selected) {
         const ImGuiStyle &style = ImGui::GetStyle();
+        ImFont *bold = theme::boldFont();
+        ImFont *body = theme::bodyFont();
         const float lineHeight = ImGui::GetTextLineHeight();
-        const float entryHeight = lineHeight * 2.0f + style.FramePadding.y * 2.0f;
+        const float padX = style.FramePadding.x;
+        const float padY = style.FramePadding.y + 1.0f;
+        const float entryHeight = lineHeight * 2.0f + padY * 2.0f;
 
-        const ImVec2 pos = ImGui::GetCursorScreenPos();
+        ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(0, 0, 0, 0));
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(0, 0, 0, 0));
+        ImGui::PushStyleColor(ImGuiCol_HeaderActive, ImVec4(0, 0, 0, 0));
         const bool clicked = ImGui::Selectable("##entry", selected, ImGuiSelectableFlags_None, ImVec2(0, entryHeight));
+        const bool hovered = ImGui::IsItemHovered();
+        const bool held = ImGui::IsItemActive();
+        ImGui::PopStyleColor(3);
 
-        const float textX = pos.x + style.FramePadding.x;
-        const float textY = pos.y + style.FramePadding.y;
-
+        const ImVec2 min = ImGui::GetItemRectMin();
+        const ImVec2 max = ImGui::GetItemRectMax();
         ImDrawList *drawList = ImGui::GetWindowDrawList();
-        drawList->AddText(ImVec2(textX, textY), ImGui::GetColorU32(ImGuiCol_Text), title.c_str());
-        drawList->AddText(ImVec2(textX, textY + lineHeight), ImGui::GetColorU32(ImGuiCol_TextDisabled), subtitle.c_str());
+
+        if (selected) {
+            drawList->AddRectFilled(min, max, ImGui::GetColorU32(theme::selection()), style.FrameRounding);
+        } else if (held) {
+            drawList->AddRectFilled(min, max, ImGui::GetColorU32(ImVec4(1, 1, 1, 0.10f)), style.FrameRounding);
+        } else if (hovered) {
+            drawList->AddRectFilled(min, max, ImGui::GetColorU32(ImVec4(1, 1, 1, 0.05f)), style.FrameRounding);
+        }
+
+        const ImU32 titleColor = selected ? IM_COL32_WHITE : ImGui::GetColorU32(ImGuiCol_Text);
+        const ImU32 subtitleColor = selected ? ImGui::GetColorU32(ImVec4(1, 1, 1, 0.75f))
+                                             : ImGui::GetColorU32(ImGuiCol_TextDisabled);
+        const ImVec4 clip(min.x, min.y, max.x - padX, max.y);
+        const float textX = min.x + padX;
+        const float textY = min.y + padY;
+
+        drawList->AddText(bold, bold->FontSize, ImVec2(textX, textY), titleColor,
+                          title.c_str(), nullptr, 0.0f, &clip);
+        drawList->AddText(body, body->FontSize, ImVec2(textX, textY + lineHeight), subtitleColor,
+                          subtitle.c_str(), nullptr, 0.0f, &clip);
 
         return clicked;
     }
@@ -84,13 +111,17 @@ namespace {
     }
 
     void detailHeader(const std::string &title, const std::string &subtitle) {
+        ImGui::PushFont(theme::titleFont());
         ImGui::TextWrapped("%s", title.c_str());
+        ImGui::PopFont();
         if (!subtitle.empty()) {
-            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+            ImGui::PushStyleColor(ImGuiCol_Text, theme::secondaryText());
             ImGui::TextWrapped("%s", subtitle.c_str());
             ImGui::PopStyleColor();
         }
+        ImGui::Spacing();
         ImGui::Separator();
+        ImGui::Spacing();
     }
 
     bool beginDetailTable(const char *id) {
@@ -108,9 +139,58 @@ namespace {
         ImGui::TextWrapped("%s", value.empty() ? "-" : value.c_str());
     }
 
+    void detailRowColored(const char *label, const std::string &value, const ImVec4 &color) {
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::TextDisabled("%s", label);
+        ImGui::TableNextColumn();
+        ImGui::TextColored(color, "%s", value.c_str());
+    }
+
     void formError(const std::string &message) {
         if (message.empty()) return;
-        ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "%s", message.c_str());
+        ImGui::TextColored(theme::danger(), "%s", message.c_str());
+    }
+
+    enum class DialogAction { None, Primary, Cancel };
+    enum class DialogStyle { Default, Destructive };
+
+    DialogAction dialogButtons(const char *primary, const char *cancel = "Cancel",
+                               const DialogStyle style = DialogStyle::Default) {
+        const ImGuiStyle &imguiStyle = ImGui::GetStyle();
+        const float width = ImGui::CalcTextSize("Cancel").x + imguiStyle.FramePadding.x * 6.0f;
+        const float primaryWidth = std::max(width, ImGui::CalcTextSize(primary).x + imguiStyle.FramePadding.x * 4.0f);
+        const float cancelWidth = cancel ? std::max(width, ImGui::CalcTextSize(cancel).x + imguiStyle.FramePadding.x * 4.0f) : 0.0f;
+        const float total = primaryWidth + (cancel ? cancelWidth + imguiStyle.ItemSpacing.x : 0.0f);
+
+        ImGui::Spacing();
+        const float available = ImGui::GetContentRegionAvail().x;
+        if (available > total) {
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + available - total);
+        }
+
+        const bool focused = ImGui::IsWindowFocused();
+        DialogAction action = DialogAction::None;
+
+        if (cancel) {
+            if (ImGui::Button(cancel, ImVec2(cancelWidth, 0))) action = DialogAction::Cancel;
+            ImGui::SameLine();
+        }
+
+        const bool pressed = style == DialogStyle::Destructive
+                                 ? theme::dangerButton(primary, ImVec2(primaryWidth, 0))
+                                 : theme::primaryButton(primary, ImVec2(primaryWidth, 0));
+        if (pressed) action = DialogAction::Primary;
+
+        if (focused && action == DialogAction::None) {
+            if (ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)) {
+                action = DialogAction::Primary;
+            } else if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+                action = cancel ? DialogAction::Cancel : DialogAction::Primary;
+            }
+        }
+
+        return action;
     }
 }
 
@@ -278,7 +358,10 @@ void MainScreen::render() {
             ImGuiWindowFlags_NoBringToFrontOnFocus |
             ImGuiWindowFlags_NoScrollbar;
 
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
     ImGui::Begin("MainScreen", nullptr, flags);
+    ImGui::PopStyleVar(2);
 
     renderMenuBar();
     renderPopups();
@@ -305,7 +388,7 @@ void MainScreen::renderMenuBar() {
     const bool patronSelected = m_view == View::Patrons && selectedPatron() != nullptr;
     const bool bookSelected = m_view == View::Books && selectedBook() != nullptr;
 
-    if (ImGui::BeginMenu("File")) {
+    if (theme::beginMenu("File")) {
         if (ImGui::MenuItem("New Patron", "Ctrl+N")) {
             openNewPatron();
         }
@@ -319,7 +402,7 @@ void MainScreen::renderMenuBar() {
         ImGui::EndMenu();
     }
 
-    if (ImGui::BeginMenu("Book")) {
+    if (theme::beginMenu("Book")) {
         if (ImGui::MenuItem("Get")) {
             refreshBooks();
             m_view = View::Books;
@@ -339,7 +422,7 @@ void MainScreen::renderMenuBar() {
         ImGui::EndMenu();
     }
 
-    if (ImGui::BeginMenu("View")) {
+    if (theme::beginMenu("View")) {
         if (ImGui::MenuItem("Patrons", nullptr, m_view == View::Patrons)) {
             refreshPatrons();
             m_view = View::Patrons;
@@ -351,14 +434,14 @@ void MainScreen::renderMenuBar() {
         ImGui::EndMenu();
     }
 
-    if (ImGui::BeginMenu("Reports")) {
+    if (theme::beginMenu("Reports")) {
         if (ImGui::MenuItem("Most Outstanding Fines")) {
             openMostFines();
         }
         ImGui::EndMenu();
     }
 
-    if (ImGui::BeginMenu("Help")) {
+    if (theme::beginMenu("Help")) {
         if (ImGui::MenuItem("About")) {
             m_pendingPopup = Popup::About;
         }
@@ -398,14 +481,20 @@ void MainScreen::renderBookFormPopup() {
 
     ImGui::PushItemWidth(280.0f);
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-    ImGui::InputText("Title", m_bookTitle, sizeof(m_bookTitle));
-    ImGui::InputText("Author", m_bookAuthor, sizeof(m_bookAuthor));
-    ImGui::InputText("ISBN", m_bookIsbn, sizeof(m_bookIsbn));
-    ImGui::InputText("Call number", m_bookCallNumber, sizeof(m_bookCallNumber),
+    theme::formLabel("Title");
+    ImGui::InputText("##Title", m_bookTitle, sizeof(m_bookTitle));
+    theme::formLabel("Author");
+    ImGui::InputText("##Author", m_bookAuthor, sizeof(m_bookAuthor));
+    theme::formLabel("ISBN");
+    ImGui::InputText("##ISBN", m_bookIsbn, sizeof(m_bookIsbn));
+    theme::formLabel("Call number");
+    ImGui::InputText("##Call number", m_bookCallNumber, sizeof(m_bookCallNumber),
                      m_editingBook ? ImGuiInputTextFlags_ReadOnly : ImGuiInputTextFlags_None);
-    ImGui::Combo("Genre", &m_bookGenre, kGenreNames, IM_ARRAYSIZE(kGenreNames));
+    theme::formLabel("Genre");
+    theme::combo("##Genre", &m_bookGenre, kGenreNames, IM_ARRAYSIZE(kGenreNames));
     if (m_editingBook) {
-        ImGui::Combo("Status", &m_bookStatus, kStatusNames, IM_ARRAYSIZE(kStatusNames));
+        theme::formLabel("Status");
+        theme::combo("##Status", &m_bookStatus, kStatusNames, IM_ARRAYSIZE(kStatusNames));
     }
     ImGui::PopItemWidth();
 
@@ -416,7 +505,8 @@ void MainScreen::renderBookFormPopup() {
     formError(m_formError);
     ImGui::Spacing();
 
-    if (ImGui::Button(m_editingBook ? "Save" : "Add", ImVec2(120, 0))) {
+    const DialogAction action = dialogButtons(m_editingBook ? "Save" : "Add");
+    if (action == DialogAction::Primary) {
         const std::string title = trimmed(m_bookTitle);
         const std::string author = trimmed(m_bookAuthor);
         const std::string isbn = trimmed(m_bookIsbn);
@@ -452,9 +542,7 @@ void MainScreen::renderBookFormPopup() {
                 m_formError = "The book could not be saved.";
             }
         }
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Cancel", ImVec2(120, 0))) {
+    } else if (action == DialogAction::Cancel) {
         ImGui::CloseCurrentPopup();
     }
 
@@ -470,16 +558,15 @@ void MainScreen::renderRemoveBookPopup() {
     formError(m_formError);
     ImGui::Spacing();
 
-    if (ImGui::Button("Remove", ImVec2(120, 0))) {
+    const DialogAction action = dialogButtons("Remove", "Cancel", DialogStyle::Destructive);
+    if (action == DialogAction::Primary) {
         if (m_library.removeItem(m_removeCallNumber)) {
             refreshBooks();
             ImGui::CloseCurrentPopup();
         } else {
             m_formError = "The book could not be removed.";
         }
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Cancel", ImVec2(120, 0))) {
+    } else if (action == DialogAction::Cancel) {
         ImGui::CloseCurrentPopup();
     }
 
@@ -491,14 +578,16 @@ void MainScreen::renderFindBookPopup() {
 
     ImGui::PushItemWidth(280.0f);
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-    const bool submitted = ImGui::InputText("Call number", m_findCallNumber, sizeof(m_findCallNumber),
+    theme::formLabel("Call number");
+    const bool submitted = ImGui::InputText("##Call number", m_findCallNumber, sizeof(m_findCallNumber),
                                             ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::PopItemWidth();
 
     formError(m_formError);
     ImGui::Spacing();
 
-    if (ImGui::Button("Find", ImVec2(120, 0)) || submitted) {
+    const DialogAction action = dialogButtons("Find");
+    if (action == DialogAction::Primary || submitted) {
         const std::string callNumber = trimmed(m_findCallNumber);
         if (callNumber.empty()) {
             m_formError = "Call number is required.";
@@ -512,9 +601,7 @@ void MainScreen::renderFindBookPopup() {
         } else {
             m_formError = "No book found with that call number.";
         }
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Cancel", ImVec2(120, 0))) {
+    } else if (action == DialogAction::Cancel) {
         ImGui::CloseCurrentPopup();
     }
 
@@ -526,15 +613,19 @@ void MainScreen::renderPatronFormPopup() {
 
     ImGui::PushItemWidth(280.0f);
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-    ImGui::InputText("Name", m_patronName, sizeof(m_patronName));
-    ImGui::InputText("Email", m_patronEmail, sizeof(m_patronEmail));
-    ImGui::Combo("Type", &m_patronType, kPatronTypeNames, IM_ARRAYSIZE(kPatronTypeNames));
+    theme::formLabel("Name");
+    ImGui::InputText("##Name", m_patronName, sizeof(m_patronName));
+    theme::formLabel("Email");
+    ImGui::InputText("##Email", m_patronEmail, sizeof(m_patronEmail));
+    theme::formLabel("Type");
+    theme::combo("##Type", &m_patronType, kPatronTypeNames, IM_ARRAYSIZE(kPatronTypeNames));
     ImGui::PopItemWidth();
 
     formError(m_formError);
     ImGui::Spacing();
 
-    if (ImGui::Button(m_editingPatron ? "Save" : "Create", ImVec2(120, 0))) {
+    const DialogAction action = dialogButtons(m_editingPatron ? "Save" : "Create");
+    if (action == DialogAction::Primary) {
         const std::string name = trimmed(m_patronName);
         const std::string email = trimmed(m_patronEmail);
         const PatronType type = kPatronTypes[m_patronType];
@@ -578,9 +669,7 @@ void MainScreen::renderPatronFormPopup() {
                 ImGui::CloseCurrentPopup();
             }
         }
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Cancel", ImVec2(120, 0))) {
+    } else if (action == DialogAction::Cancel) {
         ImGui::CloseCurrentPopup();
     }
 
@@ -600,7 +689,8 @@ void MainScreen::renderFinePopup() {
 
     ImGui::PushItemWidth(200.0f);
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-    ImGui::InputDouble("Amount ($)", &m_fineAmount, 1.0, 5.0, "%.2f");
+    theme::formLabel("Amount ($)");
+    ImGui::InputDouble("##Amount ($)", &m_fineAmount, 1.0, 5.0, "%.2f");
     ImGui::PopItemWidth();
 
     if (m_payingFine && ImGui::SmallButton("Pay full balance")) {
@@ -610,7 +700,8 @@ void MainScreen::renderFinePopup() {
     formError(m_formError);
     ImGui::Spacing();
 
-    if (ImGui::Button(m_payingFine ? "Pay" : "Add", ImVec2(120, 0))) {
+    const DialogAction action = dialogButtons(m_payingFine ? "Pay" : "Add");
+    if (action == DialogAction::Primary) {
         if (!patron || patron->getID() != m_editPatronId) {
             m_formError = "This patron is no longer selected.";
         } else if (m_fineAmount < kMoneyEpsilon) {
@@ -634,9 +725,7 @@ void MainScreen::renderFinePopup() {
                 m_formError = "The fine could not be saved.";
             }
         }
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Cancel", ImVec2(120, 0))) {
+    } else if (action == DialogAction::Cancel) {
         ImGui::CloseCurrentPopup();
     }
 
@@ -662,14 +751,13 @@ void MainScreen::renderMostFinesPopup() {
 
     ImGui::Spacing();
 
-    if (owesFines && ImGui::Button("Show Patron", ImVec2(120, 0))) {
+    const DialogAction action = owesFines ? dialogButtons("Show Patron", "Close") : dialogButtons("Close", nullptr);
+    if (owesFines && action == DialogAction::Primary) {
         refreshPatrons();
         selectPatron(m_mostFines->getID());
         m_view = View::Patrons;
         ImGui::CloseCurrentPopup();
-    }
-    if (owesFines) ImGui::SameLine();
-    if (ImGui::Button("Close", ImVec2(120, 0))) {
+    } else if (action != DialogAction::None) {
         ImGui::CloseCurrentPopup();
     }
 
@@ -683,7 +771,7 @@ void MainScreen::renderAboutPopup() {
     ImGui::TextDisabled("Built with Dear ImGui %s, GLFW and SQLite", IMGUI_VERSION);
     ImGui::Spacing();
 
-    if (ImGui::Button("Close", ImVec2(120, 0))) {
+    if (dialogButtons("Close", nullptr) != DialogAction::None) {
         ImGui::CloseCurrentPopup();
     }
 
@@ -695,11 +783,13 @@ void MainScreen::renderLeftPane(const float width) {
 
     if (m_view == View::Books) {
         renderBookSearch();
-        ImGui::BeginChild("BookList");
+        theme::beginListPanel("BookList");
         renderBookList();
-        ImGui::EndChild();
+        theme::endListPanel();
     } else {
+        theme::beginListPanel("PatronList");
         renderPatronList();
+        theme::endListPanel();
     }
 
     ImGui::EndChild();
@@ -710,17 +800,19 @@ void MainScreen::renderBookSearch() {
     const float fieldWidth = 130.0f;
 
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - fieldWidth - spacing);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ImGui::GetFrameHeight() * 0.5f);
     ImGui::InputTextWithHint("##search", "Search books", m_search, sizeof(m_search));
+    ImGui::PopStyleVar();
     ImGui::SameLine();
     ImGui::SetNextItemWidth(fieldWidth);
-    ImGui::Combo("##searchField", &m_searchField, kSearchFieldNames, IM_ARRAYSIZE(kSearchFieldNames));
-    ImGui::Checkbox("Available only", &m_availableOnly);
+    theme::combo("##searchField", &m_searchField, kSearchFieldNames, IM_ARRAYSIZE(kSearchFieldNames));
+    theme::checkbox("Available only", &m_availableOnly);
     ImGui::Separator();
 }
 
 void MainScreen::renderBookList() {
     if (m_books.empty()) {
-        ImGui::TextDisabled("No books yet");
+        theme::centeredHint("No books yet");
         return;
     }
 
@@ -729,6 +821,7 @@ void MainScreen::renderBookList() {
         m_selectedBook = -1;
     }
 
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, ImGui::GetStyle().ItemSpacing.y * 0.25f));
     int shown = 0;
     for (int i = 0; i < static_cast<int>(m_books.size()); ++i) {
         const auto &book = m_books[i];
@@ -737,7 +830,7 @@ void MainScreen::renderBookList() {
 
         std::string subtitle = book->getAuthor();
         if (!book->getAvailability()) {
-            subtitle += subtitle.empty() ? "Checked out" : " - Checked out";
+            subtitle += subtitle.empty() ? "Checked out" : " \xC2\xB7 Checked out";
         }
 
         ImGui::PushID(i);
@@ -746,21 +839,23 @@ void MainScreen::renderBookList() {
         }
         ImGui::PopID();
     }
+    ImGui::PopStyleVar();
 
     if (shown == 0) {
-        ImGui::TextDisabled("No books match your search");
+        theme::centeredHint("No books match your search");
     }
 }
 
 void MainScreen::renderPatronList() {
     if (m_patrons.empty()) {
-        ImGui::TextDisabled("No patrons yet");
+        theme::centeredHint("No patrons yet");
     }
 
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, ImGui::GetStyle().ItemSpacing.y * 0.25f));
     for (int i = 0; i < static_cast<int>(m_patrons.size()); ++i) {
         const Patron &patron = m_patrons[i];
-        const std::string type = Patron::typeToString(patron.getType());
-        const std::string subtitle = patron.getEmail().empty() ? type : patron.getEmail() + " - " + type;
+        const std::string type = kPatronTypeNames[patronTypeIndex(patron.getType())];
+        const std::string subtitle = patron.getEmail().empty() ? type : patron.getEmail() + " \xC2\xB7 " + type;
 
         ImGui::PushID(i);
         if (listEntry(patron.getName(), subtitle, m_selectedPatron == i)) {
@@ -768,6 +863,7 @@ void MainScreen::renderPatronList() {
         }
         ImGui::PopID();
     }
+    ImGui::PopStyleVar();
 }
 
 void MainScreen::renderRightPane() {
@@ -777,13 +873,13 @@ void MainScreen::renderRightPane() {
         if (const Book *book = selectedBook()) {
             renderBookDetails(*book);
         } else {
-            ImGui::TextDisabled("Select a book to see its details");
+            theme::centeredHint("Select a book to see its details");
         }
     } else {
         if (const Patron *patron = selectedPatron()) {
             renderPatronDetails(*patron);
         } else {
-            ImGui::TextDisabled("Select a patron to see their details");
+            theme::centeredHint("Select a patron to see their details");
         }
     }
 
@@ -797,7 +893,8 @@ void MainScreen::renderBookDetails(const Book &book) {
         detailRow("Call number", book.getCallNumber());
         detailRow("ISBN", book.getIsbn());
         detailRow("Genre", genreName(book.getGenre()));
-        detailRow("Status", book.getAvailability() ? "Available" : "Checked out");
+        detailRowColored("Status", book.getAvailability() ? "Available" : "Checked out",
+                         book.getAvailability() ? theme::success() : theme::warning());
         ImGui::EndTable();
     }
 
@@ -806,7 +903,7 @@ void MainScreen::renderBookDetails(const Book &book) {
         openEditBook();
     }
     ImGui::SameLine();
-    if (ImGui::Button("Remove Book")) {
+    if (theme::dangerButton("Remove Book")) {
         openRemoveBook();
     }
 }
@@ -828,9 +925,9 @@ void MainScreen::renderPatronDetails(const Patron &patron) {
         ImGui::TextDisabled("Standing");
         ImGui::TableNextColumn();
         if (blocked) {
-            ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "Blocked from borrowing (fines)");
+            ImGui::TextColored(theme::danger(), "Blocked from borrowing (fines)");
         } else {
-            ImGui::TextUnformatted("Good standing");
+            ImGui::TextColored(theme::success(), "Good standing");
         }
 
         ImGui::EndTable();

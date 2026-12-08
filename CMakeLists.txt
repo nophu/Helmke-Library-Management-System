@@ -61,6 +61,8 @@ add_executable(Helmke_Library_Management_System
         src/ui/ui_manager.cpp
         src/ui/screens/screen.cpp
         src/ui/screens/main_screen.cpp
+        include/ui/theme.h
+        src/ui/theme.cpp
 
         src/messaging/message_bus.cpp
         src/messaging/message_bus_node.cpp
@@ -92,4 +94,14 @@ target_link_libraries(Helmke_Library_Management_System PRIVATE
         glfw
         OpenGL::GL
         sqlite3_lib
+)
+
+if (WIN32)
+    target_link_libraries(Helmke_Library_Management_System PRIVATE dwmapi)
+endif()
+
+add_custom_command(TARGET Helmke_Library_Management_System POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+                ${CMAKE_SOURCE_DIR}/assets
+                $<TARGET_FILE_DIR:Helmke_Library_Management_System>/assets
 )
