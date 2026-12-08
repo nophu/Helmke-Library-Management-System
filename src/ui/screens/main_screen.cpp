@@ -96,9 +96,10 @@ namespace {
         const float textX = min.x + padX;
         const float textY = min.y + padY;
 
-        drawList->AddText(bold, bold->FontSize, ImVec2(textX, textY), titleColor,
+        const float fontSize = ImGui::GetFontSize();
+        drawList->AddText(bold, fontSize, ImVec2(textX, textY), titleColor,
                           title.c_str(), nullptr, 0.0f, &clip);
-        drawList->AddText(body, body->FontSize, ImVec2(textX, textY + lineHeight), subtitleColor,
+        drawList->AddText(body, fontSize, ImVec2(textX, textY + lineHeight), subtitleColor,
                           subtitle.c_str(), nullptr, 0.0f, &clip);
 
         return clicked;
@@ -479,7 +480,7 @@ void MainScreen::renderPopups() {
 void MainScreen::renderBookFormPopup() {
     if (!beginCenteredModal(m_editingBook ? "Edit Book" : "Add Book")) return;
 
-    ImGui::PushItemWidth(280.0f);
+    ImGui::PushItemWidth(theme::scaled(280.0f));
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
     theme::formLabel("Title");
     ImGui::InputText("##Title", m_bookTitle, sizeof(m_bookTitle));
@@ -576,7 +577,7 @@ void MainScreen::renderRemoveBookPopup() {
 void MainScreen::renderFindBookPopup() {
     if (!beginCenteredModal("Find Book")) return;
 
-    ImGui::PushItemWidth(280.0f);
+    ImGui::PushItemWidth(theme::scaled(280.0f));
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
     theme::formLabel("Call number");
     const bool submitted = ImGui::InputText("##Call number", m_findCallNumber, sizeof(m_findCallNumber),
@@ -611,7 +612,7 @@ void MainScreen::renderFindBookPopup() {
 void MainScreen::renderPatronFormPopup() {
     if (!beginCenteredModal(m_editingPatron ? "Edit Patron" : "New Patron")) return;
 
-    ImGui::PushItemWidth(280.0f);
+    ImGui::PushItemWidth(theme::scaled(280.0f));
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
     theme::formLabel("Name");
     ImGui::InputText("##Name", m_patronName, sizeof(m_patronName));
@@ -687,7 +688,7 @@ void MainScreen::renderFinePopup() {
         ImGui::TextDisabled("Currently owes %s", money(owed).c_str());
     }
 
-    ImGui::PushItemWidth(200.0f);
+    ImGui::PushItemWidth(theme::scaled(200.0f));
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
     theme::formLabel("Amount ($)");
     ImGui::InputDouble("##Amount ($)", &m_fineAmount, 1.0, 5.0, "%.2f");
@@ -797,7 +798,9 @@ void MainScreen::renderLeftPane(const float width) {
 
 void MainScreen::renderBookSearch() {
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
-    const float fieldWidth = 130.0f;
+    const float fieldWidth = std::max(theme::scaled(130.0f),
+                                      ImGui::CalcTextSize("Call number").x + ImGui::GetFrameHeight() +
+                                          ImGui::GetStyle().FramePadding.x * 3.0f);
 
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - fieldWidth - spacing);
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ImGui::GetFrameHeight() * 0.5f);

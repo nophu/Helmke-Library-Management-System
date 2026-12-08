@@ -7,6 +7,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from content_filter import block_reason
 from library_db import add_db_arguments, open_database
 
 DEFAULT_BASE_URL = "https://openlibrary.org"
@@ -94,6 +95,7 @@ def fetch_page(base_url, query, sort, page, page_size, user_agent, retries):
 class Importer:
     def __init__(self, connection):
         self.connection = connection
+        self.blocked = 0
         self.call_numbers = set()
         self.isbns = set()
         self.titles = set()
@@ -113,6 +115,10 @@ class Importer:
         title = (doc.get("title") or "").strip()
         if not title:
             return None
+        subjects = doc.get("subject") or []
+        if block_reason(title, subjects):
+            self.blocked += 1
+            return None
         authors = doc.get("author_name") or []
         author = authors[0].strip() if authors else ""
         isbn = pick_isbn(doc.get("isbn") or [])
@@ -131,7 +137,7 @@ class Importer:
         if isbn:
             self.isbns.add(isbn)
         self.titles.add(self.title_key(title, author))
-        genre = pick_genre(doc.get("subject") or [])
+        genre = pick_genre(subjects)
         return (call_number, "book", title, author, isbn, genre, "available")
 
     def insert(self, rows):
@@ -233,8 +239,8 @@ def main():
     ).fetchall()
     connection.close()
 
-    print("Added {:,} books in {:.0f}s ({:,} skipped as duplicates or incomplete).".format(
-        added, time.time() - started, skipped))
+    print("Added {:,} books in {:.0f}s ({:,} skipped: {:,} by the content filter, {:,} duplicates or incomplete).".format(
+        added, time.time() - started, skipped, importer.blocked, skipped - importer.blocked))
     print("{} now has {:,} books: {}.".format(
         args.db, total, ", ".join("{} {:,}".format(genre, n) for genre, n in genres)))
     if added < args.count:

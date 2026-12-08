@@ -40,9 +40,7 @@ int main() {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     const ImGuiIO &io = ImGui::GetIO();
-    const float scale = theme::contentScale(window);
-    theme::loadFonts(scale);
-    theme::apply(scale);
+    theme::setup(window);
     ImGui_ImplGlfw_InitForOpenGL(window, true);
     ImGui_ImplOpenGL3_Init(glsl_version);
 

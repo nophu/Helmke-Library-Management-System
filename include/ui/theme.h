@@ -5,9 +5,10 @@
 struct GLFWwindow;
 
 namespace theme {
-    float contentScale(GLFWwindow *window);
-    void apply(float scale);
-    void loadFonts(float scale);
+    void setup(GLFWwindow *window);
+    void apply(float uiScale);
+    void loadFonts(float rasterScale, float displayScale);
+    float scaled(float value);
     void useNativeDarkTitleBar(GLFWwindow *window);
 
     ImFont *bodyFont();

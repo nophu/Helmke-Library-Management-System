@@ -98,6 +98,10 @@ target_link_libraries(Helmke_Library_Management_System PRIVATE
 
 if (WIN32)
     target_link_libraries(Helmke_Library_Management_System PRIVATE dwmapi)
+
+    set(APP_ICON_RC ${CMAKE_CURRENT_BINARY_DIR}/app_icon.rc)
+    file(WRITE ${APP_ICON_RC} "GLFW_ICON ICON \"${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/app.ico\"\n")
+    target_sources(Helmke_Library_Management_System PRIVATE ${APP_ICON_RC})
 endif()
 
 add_custom_command(TARGET Helmke_Library_Management_System POST_BUILD

@@ -76,12 +76,28 @@ namespace theme {
         }
     }
 
-    float contentScale(GLFWwindow *window) {
-        float x = 1.0f;
-        float y = 1.0f;
-        glfwGetWindowContentScale(window, &x, &y);
-        const float scale = x > y ? x : y;
-        return scale > 0.5f ? scale : 1.0f;
+    void setup(GLFWwindow *window) {
+        float contentX = 1.0f;
+        float contentY = 1.0f;
+        glfwGetWindowContentScale(window, &contentX, &contentY);
+        float content = contentX > contentY ? contentX : contentY;
+        if (content < 0.5f) content = 1.0f;
+
+        int windowWidth = 0;
+        int windowHeight = 0;
+        int framebufferWidth = 0;
+        int framebufferHeight = 0;
+        glfwGetWindowSize(window, &windowWidth, &windowHeight);
+        glfwGetFramebufferSize(window, &framebufferWidth, &framebufferHeight);
+        float pixelRatio = windowWidth > 0 ? static_cast<float>(framebufferWidth) / static_cast<float>(windowWidth) : 1.0f;
+        if (pixelRatio < 0.5f) pixelRatio = 1.0f;
+
+        loadFonts(content, pixelRatio);
+        apply(content / pixelRatio);
+    }
+
+    float scaled(const float value) {
+        return value * g_scale;
     }
 
     ImVec4 windowBackground() { return rgb(38, 38, 40); }
@@ -202,8 +218,9 @@ namespace theme {
         c[ImGuiCol_ModalWindowDimBg] = rgb(0, 0, 0, 0.45f);
     }
 
-    void loadFonts(const float scale) {
+    void loadFonts(const float scale, const float displayScale) {
         ImGuiIO &io = ImGui::GetIO();
+        io.FontGlobalScale = 1.0f / displayScale;
         const std::string directory = findFontDirectory();
 
         if (directory.empty()) {
