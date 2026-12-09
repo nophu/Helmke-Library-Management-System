@@ -26,8 +26,9 @@ namespace theme {
     bool beginMenu(const char *label);
     bool combo(const char *id, int *current, const char *const items[], int count);
     bool checkbox(const char *label, bool *value);
+    bool segmented(const char *id, int *current, const char *const items[], int count);
     void formLabel(const char *label);
-    void beginListPanel(const char *id);
+    void beginListPanel(const char *id, const ImVec2 &size = ImVec2(0, 0));
     void endListPanel();
 
     bool primaryButton(const char *label, const ImVec2 &size = ImVec2(0, 0));

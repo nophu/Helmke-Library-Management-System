@@ -312,6 +312,61 @@ namespace theme {
         return changed;
     }
 
+    bool segmented(const char *id, int *current, const char *const items[], const int count) {
+        const ImGuiStyle &style = ImGui::GetStyle();
+        const float height = ImGui::GetFrameHeight();
+        float segment = 0.0f;
+        for (int i = 0; i < count; ++i) {
+            const float width = ImGui::CalcTextSize(items[i]).x + style.FramePadding.x * 3.0f;
+            segment = width > segment ? width : segment;
+        }
+
+        const float available = ImGui::GetContentRegionAvail().x;
+        if (segment * count > available) segment = available / count;
+
+        ImGui::PushID(id);
+        const ImVec2 origin = ImGui::GetCursorScreenPos();
+        ImDrawList *draw = ImGui::GetWindowDrawList();
+        const float rounding = style.FrameRounding;
+        const float inset = 2.0f * g_scale;
+        draw->AddRectFilled(origin, ImVec2(origin.x + segment * count, origin.y + height),
+                            ImGui::GetColorU32(rgb(44, 44, 46)), rounding);
+
+        bool changed = false;
+        for (int i = 0; i < count; ++i) {
+            const ImVec2 min(origin.x + segment * i, origin.y);
+            const ImVec2 max(min.x + segment, min.y + height);
+            ImGui::SetCursorScreenPos(min);
+            if (ImGui::InvisibleButton(items[i], ImVec2(segment, height)) && *current != i) {
+                *current = i;
+                changed = true;
+            }
+            const bool selected = *current == i;
+            if (selected) {
+                draw->AddRectFilled(ImVec2(min.x + inset, min.y + inset), ImVec2(max.x - inset, max.y - inset),
+                                    ImGui::GetColorU32(rgb(99, 99, 102)), rounding - inset);
+            } else if (ImGui::IsItemHovered()) {
+                draw->AddRectFilled(ImVec2(min.x + inset, min.y + inset), ImVec2(max.x - inset, max.y - inset),
+                                    ImGui::GetColorU32(white(0.06f)), rounding - inset);
+            }
+            if (i > 0 && !selected && *current != i - 1) {
+                const float gap = height * 0.25f;
+                draw->AddLine(ImVec2(min.x, min.y + gap), ImVec2(min.x, max.y - gap), ImGui::GetColorU32(white(0.14f)));
+            }
+
+            const ImVec2 textSize = ImGui::CalcTextSize(items[i]);
+            const ImVec2 textPos(min.x + (segment - textSize.x) * 0.5f, min.y + (height - textSize.y) * 0.5f);
+            const ImVec4 clip(min.x, min.y, max.x, max.y);
+            draw->AddText(ImGui::GetFont(), ImGui::GetFontSize(), textPos,
+                          ImGui::GetColorU32(selected ? white(1.0f) : white(0.75f)), items[i], nullptr, 0.0f, &clip);
+        }
+
+        ImGui::SetCursorScreenPos(origin);
+        ImGui::Dummy(ImVec2(segment * count, height));
+        ImGui::PopID();
+        return changed;
+    }
+
     void formLabel(const char *label) {
         const std::string text = std::string(label) + ":";
         const float column = ImGui::CalcTextSize("Call number:").x;
@@ -322,10 +377,11 @@ namespace theme {
         ImGui::SameLine();
     }
 
-    void beginListPanel(const char *id) {
+    void beginListPanel(const char *id, const ImVec2 &size) {
         const ImGuiStyle &style = ImGui::GetStyle();
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(style.ItemSpacing.x * 0.5f, 0.0f));
-        ImGui::BeginChild(id, ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
+        const ImGuiChildFlags border = size.x > 0.0f ? ImGuiChildFlags_Borders : ImGuiChildFlags_None;
+        ImGui::BeginChild(id, size, ImGuiChildFlags_AlwaysUseWindowPadding | border);
         ImGui::PopStyleVar();
     }
 

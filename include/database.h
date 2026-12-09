@@ -15,6 +15,13 @@ struct OverdueRecord {
     std::string dueDate;    // when it was due (YYYY-MM-DD)
 };
 
+struct LoanRecord {
+    std::string callNumber;
+    int patronID;
+    std::string checkoutDate;
+    std::string dueDate;
+};
+
 class Database {
 private:
     sqlite3* db;
@@ -49,6 +56,7 @@ public:
     bool markReturned(const std::string& callNumber, const std::string& returnDate);
     std::vector<std::string> getOpenItemsForPatron(int patronID);
     std::vector<OverdueRecord> getOverdueRecords(const std::string& today);
+    std::vector<LoanRecord> getOpenLoans();
 };
 
 #endif

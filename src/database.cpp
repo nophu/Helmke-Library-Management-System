@@ -622,3 +622,27 @@ std::vector<OverdueRecord> Database::getOverdueRecords(const std::string& today)
     sqlite3_finalize(stmt);
     return result;
 }
+
+std::vector<LoanRecord> Database::getOpenLoans() {
+    std::vector<LoanRecord> result;
+
+    const char* sql = "SELECT item_call_number, patron_id, checkout_date, due_date FROM transactions "
+        "WHERE return_date IS NULL ORDER BY due_date";
+
+    sqlite3_stmt *stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+        std::cerr << "Failed to prepare statement: " << sqlite3_errmsg(db) << "\n";
+        return result;
+    }
+
+    while (sqlite3_step(stmt) == SQLITE_ROW) {
+        LoanRecord record;
+        record.callNumber = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
+        record.patronID = sqlite3_column_int(stmt, 1);
+        record.checkoutDate = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 2));
+        record.dueDate = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 3));
+        result.push_back(record);
+    }
+    sqlite3_finalize(stmt);
+    return result;
+}

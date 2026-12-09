@@ -28,6 +28,14 @@ class Library {
         bool updatePatron(const Patron& patron);
         std::vector<Patron> getPatrons();
         std::optional<Patron> getPatronWithMostFines();
+
+        bool checkOut(const std::string& callNumber, int patronID, std::string& error);
+        bool returnItem(const std::string& callNumber);
+        std::vector<LoanRecord> getOpenLoans();
+
+        static std::string today();
+        static int loanDays(PatronType type);
+        static std::string dueDateFor(PatronType type, const std::string& checkoutDate);
 };
 
 #endif
